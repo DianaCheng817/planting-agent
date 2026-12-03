@@ -1,4 +1,6 @@
-# 种植灌溉与农事记录 · 业务挖掘与现场调研资料包
+# 种植灌溉与农事记录 · 调研智能体 MVP
+
+> 本仓库是《开源创新思维》课程卓越班综合项目的**独立选题仓库**（`planting-agent`），提交历史由课程总仓 `DianaCheng` 的 `planting/` 目录完整抽取而来，只保留与选题相关的代码、文档与证据。线上地址：<https://planting-agent-production.up.railway.app/>
 
 禾丰种植合作社的种植灌溉与农事记录场景，从「想上 AI」到「值得验证的业务需求」的完整调查材料。
 
@@ -28,7 +30,7 @@
 ## 目录结构
 
 ```
-planting/
+planting-agent/
 ├── README.md                      本文件：项目概览与索引
 ├── docs/                          八份阶段交付文档与商务材料
 │   ├── 01-业务挖掘.md              业务机会、现状基线、立项与决策链
@@ -49,7 +51,7 @@ planting/
 仓库迭代标签 v0.4.0 新增的交付目录：
 
 ```
-planting/
+planting-agent/
 ├── tests/                         三层测试（契约 / 领域 / 端到端）与运行日志
 │   ├── test_01_contract.py        静态契约：交付物、README 六要素、证据命名
 │   ├── test_02_domain.py          领域逻辑：Harness 正负样本、RAG、关卡、兜底
@@ -195,7 +197,7 @@ python src\tools\check_docs.py
 ### 目录结构（服务侧）
 
 ```
-planting/
+planting-agent/
 ├── app/
 │   ├── main.py               # FastAPI 入口，lifespan 加载图谱 / RAG 索引 / 初始化管理员
 │   ├── api/
@@ -276,7 +278,7 @@ python run.py
 | 项 | 当前状态 |
 | --- | --- |
 | 线上地址 | https://planting-agent-production.up.railway.app/ |
-| 部署平台 | Railway（服务根目录 `planting/`，push 自动部署） |
+| 部署平台 | Railway（服务根目录 = 仓库根，push 自动部署） |
 | 部署日期 | 2026-11-19 |
 | 健康检查 | `/health` 返回 200，图谱 78 节点 |
 | 备选方案 | Render（`render.yaml` 已入库但未启用，作为迁移备份） |
@@ -300,8 +302,8 @@ docker run -p 8000:8000 --env-file .env planting-agent
 **Render 备选方案（未启用，本仓库已内置 `render.yaml` 蓝图作为迁移备份）**：
 
 1. 用 GitHub 账号登录 <https://render.com>，进入 Dashboard → New → **Blueprint**；
-2. 授权 Render 访问 `DianaCheng817/DianaCheng`，选择包含 `planting/render.yaml` 的仓库；
-3. Render 读取蓝图后自动创建名为 `planting-agent` 的免费 Web 服务（rootDir 为 `planting`）；
+2. 授权 Render 访问 `DianaCheng817/planting-agent`，选择本仓库；
+3. Render 读取蓝图后自动创建名为 `planting-agent` 的免费 Web 服务（构建根目录即仓库根）；
 4. 在服务的 Environment 页补齐 `ADMIN_USERNAME`、`ADMIN_PASSWORD`（蓝图已自动注入随机 `JWT_SECRET`），按需配置远程模型；
 5. 若启用备选方案，Render 会分配形如 `https://planting-agent-xxxx.onrender.com` 的公网地址；当前线上地址以 Railway 为准；
 6. 打开该地址验证：首页 `/`、`/docs`、`/health`、Wiki 浏览、注册登录与问答链路。
@@ -309,8 +311,8 @@ docker run -p 8000:8000 --env-file .env planting-agent
 **Railway 部署步骤（当前使用）**：
 
 1. 用 GitHub / Google / 邮箱登录 <https://railway.com>；
-2. New Project → **Deploy from GitHub repo** → 授权并选择 `DianaCheng817/DianaCheng`；
-3. Railway 识别根目录后，把服务的 Root Directory 设为 `planting`，它会用 `Dockerfile` 自动构建；
+2. New Project → **Deploy from GitHub repo** → 授权并选择 `DianaCheng817/planting-agent`；
+3. 仓库根目录即服务根目录（Root Directory 留空），Railway 会用 `Dockerfile` 自动构建；
 4. 在服务的 Variables 页添加 `ADMIN_USERNAME`、`ADMIN_PASSWORD`、`JWT_SECRET`（随机长串）；
 5. Settings → Networking → Generate Domain，生成形如 `https://xxx.railway.app` 的公网地址；
 6. 打开该地址验证首页、`/docs`、`/health`、Wiki 与问答链路。
@@ -326,8 +328,8 @@ docker run -p 8000:8000 --env-file .env planting-agent
 | 公网首页 | **https://planting-agent-production.up.railway.app/** |
 | 接口文档 | https://planting-agent-production.up.railway.app/docs |
 | 健康检查 | https://planting-agent-production.up.railway.app/health |
-| 托管平台 | Railway（账号 evanlu122817@qq.com / DianaCheng817，项目 `planting-agent`，production 环境） |
-| 部署方式 | 连接 GitHub 仓库 `DianaCheng817/DianaCheng` 的 `main` 分支，Root Directory = `planting`，NIXPACKS 构建，自动部署（push 即更新） |
+| 托管平台 | Railway（账号 DianaCheng817，项目 `planting-agent`，production 环境） |
+| 部署方式 | 连接 GitHub 仓库 `DianaCheng817/planting-agent` 的 `main` 分支，Root Directory = 仓库根，NIXPACKS 构建，自动部署（push 即更新） |
 | 实测结果 | 首页 / `/health` / `/docs` / `/openapi.json` 均 HTTP 200；注册→登录→问答（Harness 100 分、证据 f02/f40）→Wiki 溯源 f12→越权拦截，全链路公网实测通过 |
 | 首页截图 | `screenshots/mvp-railway-permanent.png` |
 
