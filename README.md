@@ -191,8 +191,17 @@ python src\tools\check_docs.py
 | ① FastAPI | `app/main.py` + `app/api/`，统一 `ok/data/error` 返回结构，`/docs` 可在线试调 |
 | ② Harness | `app/harness/`，H2–H8 八条规则加权评分，未通过即阻断并回退证据模板 |
 | ③ 知识库：RAG + LLM + Wiki | `app/rag/` 文档切块与召回；`app/llm/` 本地 Ollama / 远程兼容接口 / 模板降级三通道；`app/kg/` 知识图谱提供 Wiki 视角（角色、事实、机会、指标、流程） |
-| ④ 分层权限 | `app/auth/`，管理员 admin（SaaS：用户管理、图谱维护、审计）、注册用户 user（问答与生成）、访客 guest（只读浏览 Wiki） |
+| ④ 分层权限 | `app/auth/`，管理员 admin（SaaS：用户管理、图谱维护、审计、Harness 测试台）、注册用户 user（问答、关卡答卷）、访客 guest（只读浏览 Wiki / 图谱 / 检索预览） |
 | ⑤ 在线网址 | 容器化部署，托管平台注入 `PORT` 即可对外访问；见下文「部署上线」 |
+
+### 前端工作台（登录 + 十页）
+
+- **入口分离**：`/login` 是独立登录 / 注册页（左品牌说明 + 右表单 + 演示账号 + 「以访客身份浏览」），页头不再挂登录框；`/` 是登录后的工作台。
+- **工作台形态**：左侧固定导航（工作台 / 知识库 / 质量与合规 / 系统管理四组）+ 右侧内容区，按角色动态显隐菜单。
+- **十个页面**：总览、智能问答、关卡答卷、Wiki 浏览、知识图谱、检索预览、Harness 测试台、用户管理、事实与图谱维护、审计日志。
+- **知识图谱**：ECharts 力导向图，8 类节点（访谈角色 / 访谈事实 / 指标基线 / 业务机会 / 硬边界规则 / 决策链 / 待补事项 / 现状流程）分色，图例可筛选，点击节点下钻关联；「待补事项」默认收起，避免无连线节点散落。
+- **问答可信化**：先检索、再判「有无依据」（`rag.min_overlap`），无依据直接明确拒答并给覆盖主题与建议问法；有依据也必须带 `fNN` 引用，否则补引用脚注；未过 Harness 整段回退证据模板。
+- 前端资源全部本地打包（`echarts.min.js` 随仓库提交），不依赖 CDN，内网 / 弱网可演示。
 
 ### 目录结构（服务侧）
 
@@ -211,7 +220,10 @@ planting-agent/
 │   ├── harness/              # 合规规则与加权评分
 │   ├── services/             # 提示词编排、关卡生成、RAG 问答服务
 │   ├── auth/                 # 密码哈希、JWT 令牌、用户台账、鉴权依赖
-│   └── static/index.html     # 前端单页（Wiki 浏览 / 问答 / 后台管理）
+│   └── static/
+│       ├── login.html        # 独立登录 / 注册页
+│       ├── index.html        # 工作台外壳（侧边导航 + 十个页面）
+│       └── assets/           # theme.css 设计系统、app.js 工作台逻辑、login.js、echarts.min.js
 ├── config.yaml               # 唯一配置源（模型地址、路径、规则词表、权限、RAG）
 ├── Dockerfile                # 容器化部署文件
 ├── .env.example              # 环境变量样例（密钥不入库）
@@ -232,13 +244,26 @@ python run.py
 - 健康检查：<http://127.0.0.1:8000/health>
 - 模型名须与 `ollama list` 完全一致；本地无 Ollama 时自动降级模板引擎，服务不中断。
 
+### 依赖清单
+
+| 类别 | 依赖 | 说明 |
+| --- | --- | --- |
+| 运行环境 | Python 3.11+（实测 3.13.16） | 标准库之外无系统级依赖 |
+| Python 包 | 见 [`requirements.txt`](requirements.txt)：`fastapi`、`uvicorn`、`pyyaml`、`networkx`、`httpx`、`python-multipart` | `pip install -r requirements.txt` 一次安装 |
+| 模型通道 | 本地 [Ollama](https://ollama.com/) + `qwen3:0.6b` | **本项目只用 Ollama，不接任何云端模型 API**；未安装时自动走证据模板 |
+| 前端 | 无构建链 | `echarts.min.js` 已随仓库打包，离线可用 |
+| 存储 | 本地 JSON 文件 | `kg_store/irrigation_kg.json`（图谱派生数据）、`data/`（用户台账与审计），均在 `.gitignore` |
+
 ### 账号与权限矩阵
 
 | 角色 | 能力 |
 | --- | --- |
-| 访客 guest | 浏览 Wiki（角色 / 事实 / 机会 / 指标）、检索预览、查看接口文档；不可问答与生成 |
+| 访客 guest | 总览、Wiki 浏览、知识图谱、检索预览、Harness 测试台（只读）；不可问答与生成 |
 | 注册用户 user | 访客全部能力 + 发起 RAG 问答、生成关卡答卷 |
-| 管理员 admin | 用户全部能力 + 新增事实、用户管理、角色调整、查看审计日志 |
+| 管理员 admin | 用户全部能力 + 用户管理、事实与图谱维护、审计日志 |
+
+进入方式：`/login` 登录或注册，或点击页面上的「以访客身份浏览」（等价于 `/?guest=1`）。
+菜单按角色渲染，访客看不到「智能问答 / 关卡答卷 / 系统管理」三组入口，避免用越权报错当演示。
 
 - 首次启动自动初始化管理员：账号取环境变量 `ADMIN_USERNAME`（缺省 `admin`），密码取 `ADMIN_PASSWORD`；
   未配置时使用演示密码 `admin123`，**上线前必须通过环境变量替换**。
@@ -250,6 +275,8 @@ python run.py
 | --- | --- | --- | --- |
 | GET | `/health` | 公开 | 服务状态、图谱规模、模型通道 |
 | GET | `/api/kg/roles` `/api/kg/facts/{id}` `/api/kg/opportunities` `/api/kg/metrics` | 公开 | Wiki 知识查询 |
+| GET | `/api/kg/graph` `/api/kg/nodes/{type}` `/api/kg/related/{id}` | 公开 | 知识图谱全量节点 / 边、按类型取节点、节点关联下钻 |
+| GET | `/api/system/info` | 公开 | 图谱规模、RAG 索引规模、模型通道、用户数 |
 | GET | `/api/kg/search` `/api/rag/search` | 公开 | 事实 / 文档块检索 |
 | POST | `/api/auth/register` `/api/auth/login` | 公开 | 注册 / 登录，返回令牌 |
 | GET | `/api/auth/me` | 登录 | 当前用户信息 |
@@ -384,7 +411,9 @@ python tests\run_all.py -p "test_03*"   # 只跑 HTTP 端到端
 ## 已知局限
 
 1. **未接真实业务数据**：36 条事实与全部基线数值来自合成训练案例，量化结论均标「待样本验证」，不得当作客户承诺；
-2. **模型能力弱**：本地 Ollama 使用 `qwen3:0.6b` 小模型，复杂推理易漂移，因此输出必须过 Harness；线上无模型时走证据模板，回答偏保守；
+2. **模型能力弱**：本地 Ollama 使用 `qwen3:0.6b` 小模型，复杂推理易漂移，因此输出必须过 Harness；
+   **本项目只用本地 Ollama、不接任何云端 API**，线上 Railway 容器内没有模型，问答自动走证据模板，
+   表现为「只复述知识库证据 + 无依据即拒答」。真实模型调用的实测留痕见 `logs/agent-trace.jsonl`（本地环境产生）；
 3. **RAG 为轻量实现**：词元打分检索，未接向量库，长文档召回精度有限，`top_k` 固定 5；
 4. **部署依赖免费额度**：Render / Railway 免费实例会休眠，首次访问需等待 30–60 秒冷启动；
 5. **测试覆盖不均**：后端接口与领域逻辑有自动化用例，前端交互仅做可访问性检查，无 UI 自动化；
